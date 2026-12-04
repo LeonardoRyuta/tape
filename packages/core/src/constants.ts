@@ -6,7 +6,7 @@ export const USDT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 export const QUOTE_MINTS: ReadonlySet<string> = new Set([SOL_MINT, USDC_MINT, USDT_MINT]);
 
 /** Version of the scoring method. Bump on any change that can move a number. */
-export const ENGINE_VERSION = "tape-engine/1.0.0";
+export const ENGINE_VERSION = "tape-engine/1.1.0";
 
 export const DAY = 86_400;
 
@@ -34,4 +34,6 @@ export const METHOD = {
   concentrated: 0.5,
   /** Share of priced trades with mismatched sides above which the record is flagged. */
   mismatchShare: 0.02,
+  /** Drawdown percent is measured against capital plus PnL at the preceding peak. */
+  drawdownBase: "account-at-peak",
 } as const;

@@ -11,3 +11,4 @@ export * from "./report.js";
 export * from "./format.js";
 export * from "./accounts.js";
 export * from "./chain.js";
+export * from "./verify.js";
