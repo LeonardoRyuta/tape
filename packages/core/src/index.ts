@@ -9,3 +9,5 @@ export * from "./evidence.js";
 export * from "./derive.js";
 export * from "./report.js";
 export * from "./format.js";
+export * from "./accounts.js";
+export * from "./chain.js";

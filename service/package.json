@@ -1,0 +1,25 @@
+{
+  "name": "@tape/service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=../.env --import tsx src/server.ts",
+    "prove": "node --env-file-if-exists=../.env --import tsx scripts/prove.ts",
+    "record": "node --env-file-if-exists=../.env --import tsx scripts/record.ts",
+    "setup": "node --env-file-if-exists=../.env --import tsx scripts/setup.ts",
+    "register-tee": "node --env-file-if-exists=../.env --import tsx scripts/register-tee.ts",
+    "build": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@phala/dstack-sdk": "0.6.0",
+    "@solana/kit": "8.4.0",
+    "@tape/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

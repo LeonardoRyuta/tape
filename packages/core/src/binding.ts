@@ -47,3 +47,15 @@ export function newProfileId(secret: Uint8Array, wallets: string[]): string {
 export function randomSaltHex(): string {
   return bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
 }
+
+/**
+ * Demo namespace: cards built from public wallets without an ownership proof. Tags and
+ * profile ids here never collide with real ones, so a demo never blocks the real owner.
+ */
+export function demoTag(secret: Uint8Array, wallet: string): string {
+  return bytesToHex(hmac(sha256, secret, concatBytes(utf8ToBytes("tape/demo-wallet/v1:"), pubkeyBytes(wallet))));
+}
+
+export function demoProfileId(secret: Uint8Array, wallets: string[]): string {
+  return bytesToHex(hmac(sha256, secret, concatBytes(utf8ToBytes("tape/demo-profile/v1:"), hexToBytes(demoTag(secret, sortWallets(wallets)[0])))));
+}

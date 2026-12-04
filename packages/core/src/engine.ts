@@ -1,5 +1,5 @@
 import { DAY, ENGINE_VERSION, METHOD, QUOTE_MINTS } from "./constants.js";
-import { sortTrades, dedupeTrades, type Trade } from "./trades.js";
+import { sortTrades, dedupeTrades, netTransactions, type Trade } from "./trades.js";
 
 /**
  * Tape's scoring engine. Pure and deterministic: the same trades and marks always give the
@@ -54,6 +54,8 @@ export const FLAG = {
   CONCENTRATED: 1 << 5,
   REPLAY: 1 << 6,
   NO_ACTIVITY: 1 << 7,
+  /** Demo card: built from a public wallet without an ownership signature. */
+  UNPROVEN: 1 << 8,
 } as const;
 
 export const FLAG_TEXT: Record<keyof typeof FLAG, string> = {
@@ -65,6 +67,7 @@ export const FLAG_TEXT: Record<keyof typeof FLAG, string> = {
   CONCENTRATED: "Concentrated: one token made over half of the gross profit",
   REPLAY: "Replay: computed from recorded data, not a live read",
   NO_ACTIVITY: "No trades in the window",
+  UNPROVEN: "Demo: computed from a public wallet; ownership was not proven",
 };
 
 export function flagNames(mask: number): (keyof typeof FLAG)[] {
@@ -142,6 +145,8 @@ export interface Scorecard {
     cashMoves: number;
     unknownBasisProceedsUsd: number;
     maxTradesInADay: number;
+    /** Legs folded away by netting multi-hop routes into single swaps. */
+    routeLegsCollapsed: number;
   };
   bestPosition: Episode | null;
   worstPosition: Episode | null;
@@ -203,7 +208,8 @@ function closeAt(series: Array<[number, number]> | undefined, ts: number): numbe
 
 export function score(input: EngineInput): Scorecard {
   const { windowStart, windowEnd, marks } = input;
-  const all = sortTrades(dedupeTrades(input.trades)).filter((t) => t.ts <= windowEnd);
+  const netted = netTransactions(dedupeTrades(input.trades), (m) => QUOTE_MINTS.has(m));
+  const all = sortTrades(netted.trades).filter((t) => t.ts <= windowEnd);
   const states = new Map<string, MintState>();
   const episodes: Episode[] = [];
   const holds: Array<[number, number]> = [];
@@ -218,6 +224,7 @@ export function score(input: EngineInput): Scorecard {
     cashMoves: 0,
     unknownBasisProceedsUsd: 0,
     maxTradesInADay: 0,
+    routeLegsCollapsed: netted.collapsed,
   };
   let realized = 0;
   let openCost = 0;

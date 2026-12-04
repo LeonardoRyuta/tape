@@ -11,3 +11,4 @@ service/data/
 *.log
 .DS_Store
 test-ledger/
+scratch-*

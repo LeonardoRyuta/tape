@@ -206,3 +206,17 @@ test("losing streak: win rate and profit factor", () => {
   assert.equal(s.bestPosition!.mint, "A");
   assert.ok(close(s.worstPosition!.pnlUsd, -50));
 });
+
+test("multi-hop routes are netted into one swap, in leg order", () => {
+  // One transaction: SOL -> X (leg 2), X -> B (leg 5). Ids carry the leg index.
+  const t = W_START + 100;
+  const legs: Trade[] = [
+    { id: "solana_1_txR_5_0", wallet: "w1", ts: t, tx: "txR", pool: "p2", dex: "d", fromMint: "X", toMint: "B", fromAmount: 10, toAmount: 500, fromPriceUsd: 10, toPriceUsd: 0.2, volumeUsd: 100, anomalous: false },
+    { id: "solana_1_txR_2_0", wallet: "w1", ts: t, tx: "txR", pool: "p1", dex: "d", fromMint: SOL_MINT, toMint: "X", fromAmount: 1, toAmount: 10, fromPriceUsd: 100, toPriceUsd: 10, volumeUsd: 100, anomalous: false },
+  ];
+  const s = score({ trades: [...legs, sell("B", 500, 1.5, t + 600)], windowStart: W_START, windowEnd: W_END, marks: { B: live(0.3), X: live(10) }, walletCount: 1 });
+  assert.ok(close(s.realizedPnlUsd, 50));
+  assert.equal(s.basisCoverage, 1, "the hop token is not sold without basis");
+  assert.equal(s.closedPositions, 1, "X was a routing hop, not a position");
+  assert.equal(s.integrity.routeLegsCollapsed, 1);
+});
