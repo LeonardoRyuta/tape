@@ -1,0 +1,13 @@
+{
+  "name": "tape",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "service": "pnpm --filter @tape/service start",
+    "web": "pnpm --filter @tape/web dev"
+  },
+  "engines": { "node": ">=22" },
+  "packageManager": "pnpm@10.21.0"
+}
