@@ -24,6 +24,7 @@ const { values: a } = parseArgs({
     rpc: { type: "string", default: process.env.RPC_URL || "https://api.devnet.solana.com" },
     chunk: { type: "string", default: "900" },
     "dry-run": { type: "boolean", default: false },
+    buffer: { type: "string" }, // resume into an existing buffer (its authority is the payer)
   },
 });
 if (!a.so) throw new Error("--so is required");
@@ -58,19 +59,25 @@ const PROGRAM_SIZE = 36;
 
 const existing = await rpc.getAccountInfo(programKp.address, { encoding: "base64" }).send();
 const upgrading = !!existing.value;
-const need = (await rentFor(BUFFER_META + so.length)) + (upgrading ? 0n : (await rentFor(PROGRAMDATA_META + so.length)) + (await rentFor(PROGRAM_SIZE)));
+const need = (a.buffer ? 0n : await rentFor(BUFFER_META + so.length)) + (upgrading ? 0n : (await rentFor(PROGRAMDATA_META + so.length)) + (await rentFor(PROGRAM_SIZE)));
 const bal = (await rpc.getBalance(payer.address).send()).value;
 console.log(`${upgrading ? "upgrade" : "first deploy"}: needs about ${(Number(need) / 1e9).toFixed(3)} SOL (+ fees), payer has ${(Number(bal) / 1e9).toFixed(3)} SOL`);
 if (a["dry-run"]) process.exit(0);
 if (bal < need + 50_000_000n) throw new Error("payer balance too low");
 
 // 1. Buffer
-const bufferSeed = crypto.getRandomValues(new Uint8Array(32));
-const { createKeyPairSignerFromPrivateKeyBytes } = await import("@solana/kit");
-const buffer = await createKeyPairSignerFromPrivateKeyBytes(bufferSeed);
-console.log(`buffer ${buffer.address}`);
-const initBuffer: Instruction = { programAddress: LOADER, accounts: [meta(buffer.address, AccountRole.WRITABLE), meta(payer.address, AccountRole.READONLY)], data: u32(0) } as Instruction;
-await sendTx(chain, payer, [createAccountIx(payer, buffer, await rentFor(BUFFER_META + so.length), BUFFER_META + so.length, LOADER), initBuffer], [buffer]);
+let buffer: { address: ReturnType<typeof address> };
+if (a.buffer) {
+  buffer = { address: address(a.buffer) };
+  console.log(`resuming buffer ${buffer.address}`);
+} else {
+  const { generateKeyPairSigner } = await import("@solana/kit");
+  const kp = await generateKeyPairSigner();
+  buffer = kp;
+  console.log(`buffer ${buffer.address} (resume with --buffer ${buffer.address})`);
+  const initBuffer: Instruction = { programAddress: LOADER, accounts: [meta(kp.address, AccountRole.WRITABLE), meta(payer.address, AccountRole.READONLY)], data: u32(0) } as Instruction;
+  await sendTx(chain, payer, [createAccountIx(payer, kp, await rentFor(BUFFER_META + so.length), BUFFER_META + so.length, LOADER), initBuffer], [kp]);
+}
 
 // 2. Write chunks, a few in flight at a time; resend any that fail.
 const chunk = Number(a.chunk);
@@ -82,17 +89,44 @@ const writeIx = (o: number): Instruction =>
     accounts: [meta(buffer.address, AccountRole.WRITABLE), meta(payer.address, AccountRole.READONLY_SIGNER, payer)],
     data: Buffer.concat([u32(1), u32(o), u64(Math.min(chunk, so.length - o)), so.subarray(o, o + chunk)]),
   }) as Instruction;
-let pending = offsets;
-for (let round = 0; pending.length && round < 5; round++) {
-  const failed: number[] = [];
-  for (let i = 0; i < pending.length; i += 12) {
-    await Promise.all(
-      pending.slice(i, i + 12).map((o) => sendTx(chain, payer, [writeIx(o)]).catch(() => failed.push(o))),
+// The public devnet RPC rate-limits hard: share one blockhash per round, pace the sends,
+// then read the buffer back and resend only the chunks whose bytes are not there yet.
+const {
+  appendTransactionMessageInstruction, createTransactionMessage, getBase64EncodedWireTransaction, pipe,
+  setTransactionMessageFeePayerSigner, setTransactionMessageLifetimeUsingBlockhash, signTransactionMessageWithSigners,
+} = await import("@solana/kit");
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const readBuffer = async () => Buffer.from((await rpc.getAccountInfo(buffer.address, { encoding: "base64" }).send()).value!.data[0], "base64").subarray(BUFFER_META);
+const missing = (buf: Buffer) => offsets.filter((o) => !buf.subarray(o, o + chunk).equals(so.subarray(o, o + chunk)));
+let pending = missing(await readBuffer());
+for (let round = 0; pending.length && round < 8; round++) {
+  console.log(`round ${round + 1}: ${pending.length} chunks to write`);
+  let { value: bh } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  for (let i = 0; i < pending.length; i++) {
+    if (i % 100 === 99) bh = (await rpc.getLatestBlockhash({ commitment: "confirmed" }).send()).value;
+    const msg = pipe(
+      createTransactionMessage({ version: 0 }),
+      (m) => setTransactionMessageFeePayerSigner(payer, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(bh, m),
+      (m) => appendTransactionMessageInstruction(writeIx(pending[i]), m),
     );
-    process.stdout.write(`\r  wrote ${Math.min(i + 12, pending.length)}/${pending.length} chunks (round ${round + 1})`);
+    const tx = await signTransactionMessageWithSigners(msg as any);
+    for (let k = 0; k < 4; k++) {
+      try {
+        await rpc.sendTransaction(getBase64EncodedWireTransaction(tx as any) as any, { encoding: "base64", skipPreflight: true }).send();
+        break;
+      } catch (e: any) {
+        if (k === 3) console.log(`
+  chunk ${pending[i]}: ${String(e.message).slice(0, 200)}`);
+        await sleep(1500 * (k + 1));
+      }
+    }
+    process.stdout.write(`  sent ${i + 1}/${pending.length}`);
+    await sleep(250);
   }
-  pending = failed;
-  console.log(failed.length ? `\n  ${failed.length} chunks to retry` : "");
+  console.log("");
+  await sleep(8000);
+  pending = missing(await readBuffer());
 }
 if (pending.length) throw new Error("could not write every chunk; buffer left open for retry");
 

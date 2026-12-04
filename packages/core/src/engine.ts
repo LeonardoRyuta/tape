@@ -123,7 +123,7 @@ export interface Scorecard {
   activeDays: number;
 
   maxDrawdownUsd: number;
-  /** maxDrawdown / peakCapital. */
+  /** Largest fall in account value (peak capital + PnL), as a share of the account value at the peak before it. */
   maxDrawdownPct: number | null;
   /** Share of window buying that went into tokens that are now dead. */
   rugExposure: number | null;
@@ -423,11 +423,17 @@ export function score(input: EngineInput): Scorecard {
   }
   equity.push([windowEnd, realized + unrealized]);
 
+  // Drawdown in dollars is peak-to-trough PnL. As a percentage it is measured against the
+  // account at that peak (capital plus the gains made so far), the usual definition, so giving
+  // back profits and then some cannot read as losing more than 100%.
   let peak = -Infinity;
   let maxDd = 0;
+  let maxDdPct = 0;
   for (const [, v] of equity) {
     peak = Math.max(peak, v);
     maxDd = Math.max(maxDd, peak - v);
+    const base = peakCapital + peak;
+    if (base > 0) maxDdPct = Math.max(maxDdPct, Math.min(1, (peak - v) / base));
   }
 
   const closed = episodes;
@@ -479,7 +485,7 @@ export function score(input: EngineInput): Scorecard {
     tokens: positions.filter((p) => p.buys + p.sells > 0).length,
     activeDays: days.size,
     maxDrawdownUsd: maxDd,
-    maxDrawdownPct: peakCapital > 0 ? maxDd / peakCapital : null,
+    maxDrawdownPct: peakCapital > 0 ? maxDdPct : null,
     rugExposure: windowBuyCost > 0 ? deadBuy / windowBuyCost : null,
     topTokenShare: grossTokenProfit > 0 ? bestToken / grossTokenProfit : null,
     medianHoldSecs: weightedMedian(holds),

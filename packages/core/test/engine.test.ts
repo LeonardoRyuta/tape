@@ -220,3 +220,20 @@ test("multi-hop routes are netted into one swap, in leg order", () => {
   assert.equal(s.closedPositions, 1, "X was a routing hop, not a position");
   assert.equal(s.integrity.routeLegsCollapsed, 1);
 });
+
+test("drawdown percent is measured against the account at its peak, so it never exceeds 100%", () => {
+  // Day 0: buy A for $1000. Day 1: sell for $2000 (+$1000). Day 2: buy B for $2000.
+  // B goes to zero (dead token) by the window end: PnL falls from +$1000 to -$1000.
+  const s = score({
+    trades: [
+      buy("A", 10, 1000, W_START + 60),
+      sell("A", 1000, 20, W_START + DAY + 60),
+      buy("B", 20, 1000, W_START + 2 * DAY + 60),
+    ],
+    windowStart: W_START, windowEnd: W_END, marks: { A: live(2), B: { priceUsd: 0, reserveUsd: 0, lastTradeTs: W_START } }, walletCount: 1,
+  });
+  assert.ok(close(s.peakCapitalUsd, 2000));
+  assert.ok(close(s.maxDrawdownUsd, 2000));
+  // $2000 lost from an account worth $2000 + $1000 at the peak.
+  assert.ok(close(s.maxDrawdownPct!, 2000 / 3000));
+});
