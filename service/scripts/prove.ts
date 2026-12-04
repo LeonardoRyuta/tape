@@ -8,6 +8,7 @@
  *
  * Without --demo, real cards need ownership signatures: use the web app.
  */
+import { gunzipSync } from "node:zlib";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
@@ -43,7 +44,8 @@ let windowDays = Number(a.days);
 let windowEnd: number | undefined;
 let cg: CoinGecko;
 if (a.replay) {
-  const f: Fixture = JSON.parse(readFileSync(a.replay, "utf8"));
+  const raw = readFileSync(a.replay);
+  const f: Fixture = JSON.parse((a.replay.endsWith(".gz") ? gunzipSync(raw) : raw).toString("utf8"));
   wallets = f.wallets;
   windowDays = f.windowDays;
   windowEnd = f.windowEnd;

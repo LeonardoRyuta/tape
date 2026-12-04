@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +9,7 @@ import { CoinGecko } from "../src/coingecko.js";
 import { devIdentity } from "../src/identity.js";
 import { prove } from "../src/prove.js";
 
-const fixture = JSON.parse(readFileSync(new URL("../fixtures/demo-7mtiv8-90d.json", import.meta.url), "utf8"));
+const fixture = JSON.parse(gunzipSync(readFileSync(new URL("../fixtures/demo-7mtiv8-90d.json.gz", import.meta.url))).toString("utf8"));
 
 async function bundle(): Promise<ProofBundle> {
   const identity = await devIdentity(mkdtempSync(join(tmpdir(), "tape-")));

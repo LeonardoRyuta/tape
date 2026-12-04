@@ -52,8 +52,20 @@ export class TapeChain {
     return this.pda(SEEDS.card(hexToBytes(profileIdHex), seq));
   }
 
+  /** Public RPCs rate-limit: retry 429s and transport errors with backoff. */
+  async retry<T>(f: () => Promise<T>, tries = 6): Promise<T> {
+    for (let i = 0; ; i++) {
+      try {
+        return await f();
+      } catch (e: any) {
+        if (i >= tries - 1 || !/429|Too Many|fetch failed|Failed to fetch|ECONNRESET|ETIMEDOUT|50[23]/.test(String(e?.message ?? e))) throw e;
+        await new Promise((r) => setTimeout(r, 800 * 2 ** i));
+      }
+    }
+  }
+
   async data(addr: string): Promise<Uint8Array | undefined> {
-    const { value } = await this.rpc.getAccountInfo(address(addr), { encoding: "base64", commitment: "confirmed" }).send();
+    const { value } = await this.retry(() => this.rpc.getAccountInfo(address(addr), { encoding: "base64", commitment: "confirmed" }).send());
     return value ? b64ToBytes(value.data[0]) : undefined;
   }
 
@@ -76,13 +88,13 @@ export class TapeChain {
 
   /** Every card, for the leaderboard. */
   async allCards(): Promise<Array<{ address: string; card: CardAccount }>> {
-    const res: any = await this.rpc
+    const res: any = await this.retry(() => this.rpc
       .getProgramAccounts(this.programId, {
         encoding: "base64",
         commitment: "confirmed",
         filters: [{ dataSize: BigInt(CARD_SIZE) }, { memcmp: { offset: 0n, bytes: b58encode(ACCOUNT_DISC.Card) as any, encoding: "base58" } }],
       })
-      .send();
+      .send());
     const out: Array<{ address: string; card: CardAccount }> = [];
     for (const a of res) {
       try {

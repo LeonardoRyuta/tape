@@ -24,10 +24,23 @@ function withSigners(ix: Instruction, signers: TransactionSigner[]): Instruction
   } as Instruction;
 }
 
+/** Public RPCs rate-limit: retry 429s and transport hiccups with backoff. */
+export async function withRetry<T>(f: () => Promise<T>, tries = 6): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await f();
+    } catch (e: any) {
+      const msg = String(e?.message ?? e);
+      if (i >= tries - 1 || !/429|Too Many|fetch failed|ECONNRESET|ETIMEDOUT|503|502/.test(msg)) throw e;
+      await new Promise((r) => setTimeout(r, 800 * 2 ** i));
+    }
+  }
+}
+
 /** Builds, signs, sends and waits for confirmation. Returns the signature. */
 export async function sendTx(chain: TapeChain, feePayer: TransactionSigner, instructions: Instruction[], extraSigners: TransactionSigner[] = []): Promise<string> {
   const signers = [feePayer, ...extraSigners];
-  const { value: blockhash } = await chain.rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  const { value: blockhash } = await withRetry(() => chain.rpc.getLatestBlockhash({ commitment: "confirmed" }).send());
   let msg: any = pipe(
     createTransactionMessage({ version: 0 }),
     (m) => setTransactionMessageFeePayerSigner(feePayer, m),
@@ -37,14 +50,14 @@ export async function sendTx(chain: TapeChain, feePayer: TransactionSigner, inst
   const tx = await signTransactionMessageWithSigners(msg);
   const sig = getSignatureFromTransaction(tx as any);
   try {
-    await chain.rpc.sendTransaction(getBase64EncodedWireTransaction(tx as any) as any, { encoding: "base64", preflightCommitment: "confirmed" }).send();
+    await withRetry(() => chain.rpc.sendTransaction(getBase64EncodedWireTransaction(tx as any) as any, { encoding: "base64", preflightCommitment: "confirmed" }).send());
   } catch (e: any) {
     const why: string | undefined = e?.cause?.message;
     const logs: string[] = e?.context?.logs ?? e?.cause?.context?.logs ?? [];
     throw new Error(`${e.message}${why ? `: ${why}` : ""}${logs.length ? `\n    ${logs.slice(-8).join("\n    ")}` : ""}`, { cause: e });
   }
   for (let i = 0; i < 60; i++) {
-    const { value } = await chain.rpc.getSignatureStatuses([sig as Signature]).send();
+    const { value } = await withRetry(() => chain.rpc.getSignatureStatuses([sig as Signature]).send());
     const st = value[0];
     if (st?.err) throw new Error(`transaction ${sig} failed: ${JSON.stringify(st.err, (_, v) => (typeof v === "bigint" ? v.toString() : v))}`);
     if (st?.confirmationStatus === "confirmed" || st?.confirmationStatus === "finalized") return sig;
