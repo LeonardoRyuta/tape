@@ -1,0 +1,65 @@
+name: deploy-devnet
+# Manual: builds the program and deploys (or upgrades) it on devnet with the deployer key
+# stored as a repository secret. Devnet only; these keys hold no real funds.
+on:
+  workflow_dispatch:
+    inputs:
+      initialize:
+        description: "Also call initialize (first deploy only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: devnet
+    env:
+      AGAVE_VERSION: "4.4.2"
+      ANCHOR_VERSION: "1.2.2"
+      ANCHOR_SHA256: "e2c35a973bcfe476f3a89b120e99820f917229faf33d3e71f6625bd94199e741"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/solana
+            ~/.local/share/solana
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: sbf-${{ runner.os }}-agave${{ env.AGAVE_VERSION }}-anchor${{ env.ANCHOR_VERSION }}-${{ hashFiles('Cargo.lock') }}
+      - name: Install Agave
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v${AGAVE_VERSION}/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Install Anchor (sha256-pinned)
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL -o "$HOME/.local/bin/anchor" "https://github.com/solana-foundation/anchor/releases/download/v${ANCHOR_VERSION}/anchor-${ANCHOR_VERSION}-x86_64-unknown-linux-gnu"
+          echo "${ANCHOR_SHA256}  $HOME/.local/bin/anchor" | sha256sum -c -
+          chmod +x "$HOME/.local/bin/anchor"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Keys from secrets
+        env:
+          DEPLOYER: ${{ secrets.DEVNET_DEPLOYER_KEYPAIR }}
+          PROGRAM: ${{ secrets.DEVNET_PROGRAM_KEYPAIR }}
+        run: |
+          mkdir -p keys
+          printf '%s' "$DEPLOYER" > keys/deployer.json
+          printf '%s' "$PROGRAM" > keys/tape-program.json
+          solana-keygen pubkey keys/tape-program.json | grep -qx mNhXDqQG1kTaWTRABJY3tVvP7WBg79yfxBxpa8ZtYuC
+      - run: anchor build --ignore-keys
+      - run: sha256sum target/deploy/tape.so && ls -la target/deploy/tape.so
+      - name: Deploy
+        run: |
+          solana config set --url https://api.devnet.solana.com --keypair keys/deployer.json
+          solana balance
+          solana program deploy target/deploy/tape.so --program-id keys/tape-program.json --upgrade-authority keys/deployer.json --with-compute-unit-price 1000
+          solana program show mNhXDqQG1kTaWTRABJY3tVvP7WBg79yfxBxpa8ZtYuC
+          solana balance
+      - name: Clean up keys
+        if: always()
+        run: rm -rf keys
