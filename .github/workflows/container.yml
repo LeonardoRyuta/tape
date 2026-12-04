@@ -44,4 +44,5 @@ jobs:
           grep -q '"kind":"dev"' attestor.json
           docker rm -f att
       - name: Digest
-        run: echo "image: $IMAGE@${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "image: $IMAGE@${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
