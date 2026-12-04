@@ -1,0 +1,21 @@
+# Tape attestor on Phala Cloud (Intel TDX via dstack).
+# The image is pinned by digest, so the compose hash that dstack measures into RTMR3 identifies
+# exactly this code. COINGECKO_API_KEY is passed as a Phala encrypted env var at deploy time;
+# it is not part of this file or the image. The attestor's signing key is created inside the
+# enclave at boot and registered on Solana by `pnpm register-tee`.
+services:
+  attestor:
+    image: ghcr.io/leonardoryuta/tape-attestor@sha256:REPLACE_WITH_CI_DIGEST
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+    environment:
+      TAPE_TEE: dstack
+      RPC_URL: https://api.devnet.solana.com
+      PROGRAM_ID: mNhXDqQG1kTaWTRABJY3tVvP7WBg79yfxBxpa8ZtYuC
+      WEB_URL: https://leonardoryuta.github.io/tape/
+      WEB_ORIGINS: https://leonardoryuta.github.io,http://localhost:5173
+      ATTESTATION_DAYS: "14"
+      COINGECKO_API_KEY: ${COINGECKO_API_KEY}

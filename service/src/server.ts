@@ -24,7 +24,13 @@ const { values: args } = parseArgs({ options: { port: { type: "string", default:
 const env = process.env;
 const RPC_URL = env.RPC_URL || "https://api.devnet.solana.com";
 const WEB_URL = (env.WEB_URL || "https://leonardoryuta.github.io/tape/").replace(/\/?$/, "/");
-const PUBLIC_URL = (env.PUBLIC_URL || `http://localhost:${args.port}`).replace(/\/$/, "");
+const PUBLIC_URL = env.PUBLIC_URL?.replace(/\/$/, "");
+/** Our own public base URL: configured, or as the request reached us (through Phala's gateway, for example). */
+function publicBase(req: IncomingMessage): string {
+  if (PUBLIC_URL) return PUBLIC_URL;
+  const proto = String(req.headers["x-forwarded-proto"] ?? "").split(",")[0] || (req.headers.host?.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${req.headers.host ?? `localhost:${args.port}`}`;
+}
 const ORIGINS = (env.WEB_ORIGINS || "https://leonardoryuta.github.io,http://localhost:5173").split(",").map((s) => s.trim());
 const TTL = 15 * 60_000;
 const MAX_JOBS = Number(env.MAX_JOBS || 2);
@@ -114,7 +120,7 @@ async function runJob(job: Job, body: any, session: Session) {
 const server = createServer(async (req, res) => {
   cors(req, res);
   if (req.method === "OPTIONS") return res.writeHead(204).end();
-  const url = new URL(req.url ?? "/", PUBLIC_URL);
+  const url = new URL(req.url ?? "/", "http://local");
   const path = url.pathname;
   try {
     if (req.method === "GET" && path === "/api/health") return json(res, 200, { ok: true });
@@ -189,7 +195,7 @@ const server = createServer(async (req, res) => {
       const card = await chain.card(share[1]);
       if (!card) return json(res, 404, { error: "no such card" });
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" });
-      return res.end(sharePage(share[1], card, { webUrl: WEB_URL, publicUrl: PUBLIC_URL }));
+      return res.end(sharePage(share[1], card, { webUrl: WEB_URL, publicUrl: publicBase(req) }));
     }
 
     json(res, 404, { error: "not found" });

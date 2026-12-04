@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+target
+keys
+.env
+.git
+service/data
+service/fixtures
+scratch-*
+web/src
+web/index.html
+web/public
+programs
+docs
