@@ -8,6 +8,7 @@
     "prove": "node --env-file-if-exists=../.env --import tsx scripts/prove.ts",
     "record": "node --env-file-if-exists=../.env --import tsx scripts/record.ts",
     "deploy-program": "node --env-file-if-exists=../.env --import tsx scripts/deploy-program.ts",
+    "smoke": "node --import tsx scripts/smoke.ts",
     "setup": "node --env-file-if-exists=../.env --import tsx scripts/setup.ts",
     "register-tee": "node --env-file-if-exists=../.env --import tsx scripts/register-tee.ts",
     "build": "tsc --noEmit",
@@ -20,6 +21,7 @@
     "@tape/core": "workspace:*"
   },
   "devDependencies": {
+    "@noble/curves": "2.4.0",
     "@types/node": "22.20.7",
     "tsx": "4.23.15",
     "typescript": "5.9.3"

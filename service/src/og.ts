@@ -73,7 +73,9 @@ export function sharePage(address: string, c: CardAccount, o: { webUrl: string; 
   const title = esc(cardTitle(c));
   const target = `${o.webUrl}#/card/${address}`;
   const img = `${o.publicUrl}/og/${address}.png`;
-  const desc = esc("An attested trading record from Tape. Computed from CoinGecko onchain data inside an enclave; wallet addresses are never published.");
+  const where = c.mode === "dev" ? "by a development attestor (not an enclave)" : "inside an Intel TDX enclave";
+  const demo = (c.payload.flags & FLAG.UNPROVEN) !== 0 ? "Demo card: wallet ownership not proven. " : "";
+  const desc = esc(`${demo}A trading record computed from CoinGecko onchain data ${where} and published on Solana. Wallet addresses are never published.`);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>${title}</title>
 <meta name="description" content="${desc}">
