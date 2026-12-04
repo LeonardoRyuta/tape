@@ -55,7 +55,7 @@ jobs:
       - name: Unit tests (payload decoder against the TS golden fixture, publish checks)
         run: cargo test -p tape --lib
       - name: Build program
-        run: anchor build --ignore-keys
+        run: anchor build --ignore-keys -- --features no-log-ix-name
       - name: Program id in the binary
         run: grep -q mNhXDqQG1kTaWTRABJY3tVvP7WBg79yfxBxpa8ZtYuC programs/tape/src/lib.rs
       - run: sha256sum target/deploy/tape.so | tee target/deploy/tape.so.sha256

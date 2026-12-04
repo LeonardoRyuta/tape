@@ -69,7 +69,6 @@ pub mod tape {
         let now = Clock::get()?.unix_timestamp;
         let a = &mut ctx.accounts.attestor_account;
         set_attestor(a, ctx.accounts.attestor.key(), AttestationMode::Dev, 0, [0; 48], [0; 32], Pubkey::default(), 0, now, ctx.bumps.attestor_account);
-        emit!(AttestorRegistered { attestor: a.key, mode: 0, measurement: [0; 48], expires_at: 0 });
         Ok(())
     }
 
@@ -87,7 +86,6 @@ pub mod tape {
         require!(expires_at == 0 || expires_at > now, TapeError::AttestationExpired);
         let a = &mut ctx.accounts.attestor_account;
         set_attestor(a, ctx.accounts.attestor.key(), AttestationMode::QuoteRegistered, tee_type, measurement, quote_hash, Pubkey::default(), expires_at, now, ctx.bumps.attestor_account);
-        emit!(AttestorRegistered { attestor: a.key, mode: 1, measurement, expires_at });
         Ok(())
     }
 
@@ -99,7 +97,6 @@ pub mod tape {
         require_keys_eq!(rec.signer, ctx.accounts.attestor.key(), TapeError::BadAttestation);
         let a = &mut ctx.accounts.attestor_account;
         set_attestor(a, rec.signer, AttestationMode::VerifierAttested, rec.platform, rec.measurement, [0; 32], verifier, rec.expires_unix, clock.unix_timestamp, ctx.bumps.attestor_account);
-        emit!(AttestorRegistered { attestor: a.key, mode: 2, measurement, expires_at: rec.expires_unix });
         Ok(())
     }
 
@@ -128,7 +125,6 @@ pub mod tape {
         b.attestor = ctx.accounts.attestor.key();
         b.bump = ctx.bumps.binding;
         ctx.accounts.attestor_account.bindings += 1;
-        emit!(WalletBound { profile: profile_id, tag, wallet_count: p.wallet_count });
         Ok(())
     }
 
@@ -157,7 +153,6 @@ pub mod tape {
         p.cards += 1;
         p.latest_card = card_key;
         ctx.accounts.attestor_account.cards += 1;
-        emit!(CardPublished { card: card_key, profile: profile_id, seq, commitment: h.commitment });
         Ok(())
     }
 }
@@ -258,29 +253,6 @@ pub struct Publish<'info> {
     #[account(init, payer = attestor, space = 8 + Card::INIT_SPACE, seeds = [CARD_SEED, profile_id.as_ref(), &seq.to_le_bytes()], bump)]
     pub card: Account<'info, Card>,
     pub system_program: Program<'info, System>,
-}
-
-#[event]
-pub struct AttestorRegistered {
-    pub attestor: Pubkey,
-    pub mode: u8,
-    pub measurement: [u8; 48],
-    pub expires_at: i64,
-}
-
-#[event]
-pub struct WalletBound {
-    pub profile: [u8; 32],
-    pub tag: [u8; 32],
-    pub wallet_count: u8,
-}
-
-#[event]
-pub struct CardPublished {
-    pub card: Pubkey,
-    pub profile: [u8; 32],
-    pub seq: u32,
-    pub commitment: [u8; 32],
 }
 
 #[cfg(test)]
