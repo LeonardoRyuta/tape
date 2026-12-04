@@ -5,7 +5,7 @@
 # enclave at boot and registered on Solana by `pnpm register-tee`.
 services:
   attestor:
-    image: ghcr.io/leonardoryuta/tape-attestor@sha256:REPLACE_WITH_CI_DIGEST
+    image: ghcr.io/leonardoryuta/tape-attestor@sha256:672551caab92a1c23a84ebfadef924bed219a4944806bf112ab12a7e700e7f32
     restart: unless-stopped
     ports:
       - "8787:8787"
