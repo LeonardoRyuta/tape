@@ -20,7 +20,7 @@ export function ownershipMessage(c: Challenge, wallet: string): string {
   return [
     `${c.domain} wants you to prove you control this Solana wallet for a Tape scorecard.`,
     "",
-    "Tape reads this wallet's public swap history inside an enclave and publishes only rounded totals. Your address is never published. Signing is free and cannot move funds.",
+    "Tape's attestor reads this wallet's public swap history and publishes only rounded totals. Your address is never published. Signing is free and cannot move funds.",
     "",
     `Wallet: ${wallet}`,
     `Session: ${c.sessionId}`,

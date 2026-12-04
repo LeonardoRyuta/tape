@@ -12,3 +12,4 @@ service/data/
 .DS_Store
 test-ledger/
 scratch-*
+web/dist
