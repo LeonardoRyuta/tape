@@ -59,7 +59,7 @@ export function Tape({ card, tilt = false, feed = false, address }: { card: Card
       </div>
       <dl className="stats">
         <div><dt>Win rate</dt><dd>{fmtBps(p.winRateBps)}</dd></div>
-        <div><dt>Profit factor</dt><dd>{fmtProfitFactor(p.profitFactorX100)}</dd></div>
+        <div><dt>Profit factor, closed</dt><dd>{fmtProfitFactor(p.profitFactorX100)}</dd></div>
         <div><dt>Max drawdown</dt><dd className={p.maxDrawdownBps !== null && p.maxDrawdownBps >= 5000 ? "neg" : undefined}>{fmtBps(p.maxDrawdownBps)}</dd></div>
         <div><dt>In dead tokens</dt><dd>{fmtBps(p.rugExposureBps)}</dd></div>
         <div><dt>Median hold</dt><dd>{fmtDuration(p.medianHoldSecs)}</dd></div>

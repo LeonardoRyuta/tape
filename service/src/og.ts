@@ -54,7 +54,7 @@ export function ogSvg(address: string, c: CardAccount): string {
     <text x="560" y="320" font-family="Martian Mono" font-weight="800" font-size="76" fill="${col(p.roiBps)}">${esc(fmtBps(p.roiBps, { sign: true }))}</text>
     <text x="562" y="352" font-family="Martian Mono" font-size="16" fill="#5B6385">ON PEAK CAPITAL OF ${esc(fmtUsd(p.peakCapitalUsd))}</text>
     ${stat(72, "WIN RATE", fmtBps(p.winRateBps))}
-    ${stat(272, "PROFIT FACTOR", fmtProfitFactor(p.profitFactorX100))}
+    ${stat(272, "PF, CLOSED", fmtProfitFactor(p.profitFactorX100))}
     ${stat(512, "MAX DRAWDOWN", fmtBps(p.maxDrawdownBps), p.maxDrawdownBps !== null && p.maxDrawdownBps > 5000 ? C.red : C.ink)}
     ${stat(752, "IN DEAD TOKENS", fmtBps(p.rugExposureBps))}
     ${stat(972, "MEDIAN HOLD", fmtDuration(p.medianHoldSecs))}
