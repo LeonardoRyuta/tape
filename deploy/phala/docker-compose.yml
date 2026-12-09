@@ -5,7 +5,7 @@
 # enclave at boot and registered on Solana by `pnpm register-tee`.
 services:
   attestor:
-    image: ghcr.io/leonardoryuta/tape-attestor@sha256:672551caab92a1c23a84ebfadef924bed219a4944806bf112ab12a7e700e7f32
+    image: ghcr.io/leonardoryuta/tape-attestor@sha256:d2af8d302cb3e4b99c277341254d0b6d4e4e3af52c889bd4a6bd38a531eb2b91
     restart: unless-stopped
     ports:
       - "8787:8787"
@@ -19,3 +19,4 @@ services:
       WEB_ORIGINS: https://leonardoryuta.github.io,http://localhost:5173
       ATTESTATION_DAYS: "14"
       COINGECKO_API_KEY: ${COINGECKO_API_KEY}
+      DEMO_TOKEN: ${DEMO_TOKEN}
