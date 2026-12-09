@@ -55,7 +55,7 @@ img { max-width: 100%; }
 
 /* Display type */
 h1, h2, h3 { font-family: var(--display); font-stretch: 150%; font-weight: 800; line-height: 1.05; margin: 0; letter-spacing: -0.01em; }
-h1 { font-size: clamp(var(--s4), 6.4vw, 5.2rem); max-width: 15ch; }
+h1 { font-size: clamp(var(--s4), 6.4vw, 5.2rem); max-width: 15ch; overflow-wrap: anywhere; }
 h2 { font-size: var(--s3); }
 h3 { font-size: var(--s1); font-stretch: 125%; }
 .lede { font-size: var(--s1); max-width: 46ch; color: var(--haze); margin: 1.25rem 0 0; }

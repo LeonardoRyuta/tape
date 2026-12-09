@@ -42,7 +42,7 @@ export function CardPage({ address }: { address: string }) {
   return (
     <>
       <section className="hero" style={{ paddingBottom: "1rem" }}>
-        <h1 style={{ maxWidth: "22ch" }}>{p.handle || "Anonymous trader"}</h1>
+        <h1 style={{ maxWidth: "22ch", fontSize: "clamp(var(--s3), 5vw, 4.2rem)" }}>{p.handle || "Anonymous trader"}</h1>
         <p className="lede">
           {kind === "tee" && "Computed inside an Intel TDX enclave from CoinGecko onchain data."}
           {kind === "dev" && "Computed from CoinGecko onchain data by a development attestor. The key is real, but it is not held in an enclave."}
