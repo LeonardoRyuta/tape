@@ -93,9 +93,24 @@ The payload layout is pinned by a golden fixture shared by the TypeScript codec 
   - Its Solana key is generated inside the enclave at each boot, and the TDX quote's `report_data` commits to that key.
   - The admin verifies the quote and then registers the key (`pnpm register-tee`).
   - Cards then carry an "attested" stamp, and the card page shows the measurement and quote hash.
+- **Run in TDX on 9 Dec 2026.** The attestor ran on Phala Cloud (Intel TDX, dstack), app `a8736806825fa7be4a03c176a17c481a23e7435a`, image pinned in [`deploy/phala/docker-compose.yml`](deploy/phala/docker-compose.yml):
+  - Its key [`GcjTgb8f…XA2VMni`](https://explorer.solana.com/address/GcjTgb8fCMJ8Vp3FPmrncqbQGqFLQdCrLLz38XA2VMni?cluster=devnet) was created inside the enclave.
+  - The quote's `report_data` commits to that key. RTMR3 is `587dd3fc…`, and the compose hash is `3e007d66…`.
+  - Intel's signature chain was checked by [Phala's DCAP verifier](https://proof.t16z.com/reports/3e49a3d037431a2b662ec62d8e1446ce2510d42165837bef7badf04a3d26cdff).
+  - `register_attestor_quote` registered the key on devnet, with expiry 23 Dec.
+  - Cards it signed include [demo_top_trader_tdx](https://leonardoryuta.github.io/tape/#/card/45Than7KHGDpDVMq6g2Hjtg5C8M9Lz5NVspcdn3d5txP) and [demo_swing_tdx](https://leonardoryuta.github.io/tape/#/card/8VshZ9noxfbCNTJx3sYRViBJwpqdCUX4VDTjF2e1b7Sb), both from live 30 and 90-day CoinGecko reads.
+  - The CVM is stopped between demos to save credits. When it is stopped, the site still shows and verifies every card, but "Make a card" reports that the attestor is offline.
 - **The development attestor is not an enclave.** It is an ordinary key, and its cards say "dev key". The demo cards were made with it.
 - **Bundles remove trust in the attestor.** A trader who shares their bundle lets anyone check the card without trusting the attestor at all.
 - **What no attestor can see:** wallets the trader never added. The wallet count is public, and wallets can be added but never removed.
+
+### Restarting the TDX attestor
+
+The signing key is fresh at every boot. The wallet-tag secret comes from dstack's KMS and is stable for the app, so existing profiles and bindings keep working. After `phala cvms start`, re-register the new key:
+
+```bash
+pnpm --filter @tape/service register-tee --url https://a8736806825fa7be4a03c176a17c481a23e7435a-8787.dstack-pha1-prod5.phala.network --fund 0.3
+```
 
 ## Run it
 
@@ -148,7 +163,7 @@ Everything in this repository was written during the hackathon (from 4 Dec 2026)
 
 ## Limits
 
-- Devnet only. The attestor is a dev key until the TDX deployment is registered.
+- Devnet only. The hosted TDX attestor runs on demand, not around the clock.
 - Solana spot swaps only: no perps, no CEX, no LP positions.
 - Cost basis needs the purchase inside the window plus 60 days. Older holdings show up as lower basis coverage, not as profit.
 - Rounding to two significant figures blunts, but does not eliminate, matching a card to a wallet by its numbers.
