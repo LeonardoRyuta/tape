@@ -5,6 +5,7 @@
  *   POST /api/session             a challenge for the trader's wallets to sign
  *   POST /api/prove               start a proving job { sessionId, proofs, windowDays, handle }
  *   GET  /api/jobs/:id            progress, then the card and the trader's private bundle
+ *   POST /api/demo                (operator only, DEMO_TOKEN) a labelled demo card for a public wallet
  *   GET  /api/registration        (TDX) a co-signed register_attestor_quote transaction for the admin
  *   GET  /c/:card                 share page with Open Graph tags, redirects to the web app
  *   GET  /og/:card.png            share image
@@ -94,15 +95,18 @@ async function readJson(req: IncomingMessage, limit = 64 * 1024): Promise<any> {
   }
 }
 
-async function runJob(job: Job, body: any, session: Session) {
+async function runJob(job: Job, body: any, session: Session | null) {
   if (running >= MAX_JOBS) await new Promise<void>((r) => queue.push(r));
   running++;
   job.status = "running";
   try {
     const cg = new CoinGecko({ apiKey: env.COINGECKO_API_KEY });
-    const proofs: OwnershipProof[] = body.proofs;
+    const proofs: OwnershipProof[] = body.proofs ?? [];
+    const req = session
+      ? { wallets: proofs.map((p) => p.wallet), challenge: session.challenge, proofs, windowDays: Number(body.windowDays), handle: body.handle }
+      : { wallets: [String(body.wallet)], windowDays: Number(body.windowDays), handle: body.handle, demo: true };
     const r = await prove(
-      { wallets: proofs.map((p) => p.wallet), challenge: session.challenge, proofs, windowDays: Number(body.windowDays), handle: body.handle },
+      req,
       { identity, cg, chain, onProgress: (m) => job.log.push(m) },
     );
     job.result = { card: r.card, txs: r.txs, payload: r.payload, bundle: r.bundle, reference: r.reference, calls: cg.calls };
@@ -164,6 +168,17 @@ const server = createServer(async (req, res) => {
       const job: Job = { id: rid(), status: "queued", log: [], created: Date.now() };
       jobs.set(job.id, job);
       void runJob(job, body, session);
+      return json(res, 202, { jobId: job.id });
+    }
+
+    if (req.method === "POST" && path === "/api/demo") {
+      // Demo cards are labelled UNPROVEN on chain; the token only stops strangers spending our CoinGecko quota.
+      const body = await readJson(req);
+      if (!env.DEMO_TOKEN || body.token !== env.DEMO_TOKEN) return json(res, 403, { error: "demo cards are made by the operator" });
+      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(String(body.wallet))) throw new ProveError("wallet is not a Solana address");
+      const job: Job = { id: rid(), status: "queued", log: [], created: Date.now() };
+      jobs.set(job.id, job);
+      void runJob(job, body, null);
       return json(res, 202, { jobId: job.id });
     }
 
