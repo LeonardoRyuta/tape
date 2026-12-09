@@ -77,7 +77,17 @@ export function Prove() {
           setResult(j.result);
           download(`tape-bundle-${(j.result.card ?? "card").slice(0, 8)}.json`, j.result.bundle);
           setSaved(true);
-          if (j.result.card) chain.card(j.result.card).then((c) => c && setCard(c));
+          if (j.result.card) {
+            // The RPC can lag the attestor's confirmation by a few seconds.
+            const addr = j.result.card;
+            void (async () => {
+              for (let i = 0; i < 15; i++) {
+                const c = await chain.card(addr).catch(() => undefined);
+                if (c) return setCard(c);
+                await new Promise((r) => setTimeout(r, 2000));
+              }
+            })();
+          }
           break;
         }
         setBusy(j.status === "queued" ? "Waiting for a free slot…" : "Reading and scoring…");
