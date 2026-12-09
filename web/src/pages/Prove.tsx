@@ -35,7 +35,9 @@ export function Prove() {
   useEffect(() => {
     api.attestor().then(setInfo, (e) => setInfoErr(e.message));
   }, []);
-  useEffect(() => logEnd.current?.scrollIntoView({ block: "nearest" }), [log]);
+  useEffect(() => {
+    logEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [log]);
 
   async function addWallet(w: Wallet) {
     setErr(undefined);
